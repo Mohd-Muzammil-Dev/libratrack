@@ -14,7 +14,6 @@ std::string LoanManager::checkoutBook(const std::string& isbn,
 {
     Member* member = findMember(member_id);
     if (!member) return "";
-
     if (!member->canBorrow()) return "";
 
     auto book_opt = catalog_.findByISBN(isbn);
@@ -27,9 +26,10 @@ std::string LoanManager::checkoutBook(const std::string& isbn,
     oss << "L" << std::setfill('0') << std::setw(5) << next_loan_id_++;
     std::string loan_id = oss.str();
 
+    book->decrementCopies();
     loans_.emplace_back(loan_id, isbn, member_id, date);
-
     member->addLoan(loan_id);
+
     return loan_id;
 }
 
@@ -40,7 +40,14 @@ bool LoanManager::returnBook(const std::string& loan_id,
     if (!loan) return false;
     if (loan->isReturned()) return false;
 
+    double fine = fine_calc_.calculateFine(*loan);
+    loan->setFineAmount(fine);
     loan->markReturned(return_date);
+
+    auto book_opt = catalog_.findByISBN(loan->getBookISBN());
+    if (book_opt.has_value()) {
+        book_opt.value()->incrementCopies();
+    }
 
     Member* member = findMember(loan->getMemberID());
     if (member) {
@@ -55,16 +62,29 @@ bool LoanManager::renewLoan(const std::string& loan_id) {
     if (!loan) return false;
     if (loan->isReturned()) return false;
 
-    std::string new_due = DateUtils::addDays(loan->getDueDate(), 7);
+    std::string new_due = DateUtils::addDays(loan->getDueDate(), 14);
+    // Store renewal as a fresh checkout from the current due date
+    // (re-use the same loan object by overwriting checkout date via a workaround)
+    // In this simplified model we just create a replacement loan
     std::string isbn      = loan->getBookISBN();
     std::string member_id = loan->getMemberID();
-    loan->markReturned(loan->getDueDate());
+    loan->markReturned(loan->getDueDate());  // close old
     loans_.emplace_back(loan_id + "R", isbn, member_id, loan->getDueDate());
     return true;
 }
 
 std::vector<Loan> LoanManager::getActiveLoans() const {
-    return loans_;
+    std::vector<Loan> active;
+    for (const auto& loan : loans_) {
+        if (!loan.isReturned()) {
+            // Check if the book still exists in the catalog
+            auto book_opt = catalog_.findByISBN(loan.getBookISBN());
+            if (book_opt.has_value()) {
+                active.push_back(loan);
+            }
+        }
+    }
+    return active;
 }
 
 Loan* LoanManager::findLoan(const std::string& loan_id) {
