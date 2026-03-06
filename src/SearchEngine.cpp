@@ -7,6 +7,7 @@ SearchEngine::SearchEngine(std::vector<Book>& catalog)
     : catalog_(catalog)
 {}
 
+// Levenshtein-based similarity: 1.0 = identical, 0.0 = completely different
 double SearchEngine::similarity(const std::string& a, const std::string& b) const {
     if (a.empty() && b.empty()) return 1.0;
     if (a.empty() || b.empty()) return 0.0;
@@ -46,14 +47,7 @@ std::vector<Book*> SearchEngine::searchByAuthor(const std::string& query) const 
         std::string author = book.getAuthor();
         std::transform(author.begin(), author.end(), author.begin(), ::tolower);
 
-        std::string last_word;
-        size_t pos = author.rfind(' ');
-        if (pos != std::string::npos)
-            last_word = author.substr(pos + 1);
-        else
-            last_word = author;
-
-        if (last_word.find(q) != std::string::npos) {
+        if (author.find(q) != std::string::npos) {
             results.push_back(const_cast<Book*>(&book));
         }
     }
@@ -62,8 +56,12 @@ std::vector<Book*> SearchEngine::searchByAuthor(const std::string& query) const 
 
 std::vector<Book*> SearchEngine::filterByGenre(const std::string& genre) const {
     std::vector<Book*> results;
+    std::string g_lower = genre;
+    std::transform(g_lower.begin(), g_lower.end(), g_lower.begin(), ::tolower);
     for (auto& book : catalog_) {
-        if (book.getGenre() == genre) {
+        std::string book_genre = book.getGenre();
+        std::transform(book_genre.begin(), book_genre.end(), book_genre.begin(), ::tolower);
+        if (book_genre == g_lower) {
             results.push_back(const_cast<Book*>(&book));
         }
     }
@@ -74,7 +72,7 @@ std::vector<Book*> SearchEngine::searchByYearRange(int from, int to) const {
     std::vector<Book*> results;
     for (auto& book : catalog_) {
         int year = book.getPublicationYear();
-        if (year > from && year < to) {
+        if (year >= from && year <= to) {
             results.push_back(const_cast<Book*>(&book));
         }
     }
@@ -86,7 +84,7 @@ std::vector<SearchResult> SearchEngine::rankResults(
 {
     std::sort(results.begin(), results.end(),
         [](const SearchResult& a, const SearchResult& b) {
-            return a.score < b.score;
+            return a.score > b.score;
         });
     return results;
 }
