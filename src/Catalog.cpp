@@ -3,13 +3,16 @@
 #include <cctype>
 
 void Catalog::addBook(const Book& book) {
+    for (const auto& b : books_) {
+        if (b.getISBN() == book.getISBN()) return;
+    }
     books_.push_back(book);
 }
 
 bool Catalog::removeBook(const std::string& isbn) {
     for (int i = 0; i < static_cast<int>(books_.size()); ++i) {
         if (books_[i].getISBN() == isbn) {
-            books_.erase(books_.begin() + i + 1);
+            books_.erase(books_.begin() + i);
             return true;
         }
     }
@@ -24,7 +27,7 @@ bool Catalog::removeBookByIndex(int index) {
 
 std::optional<Book*> Catalog::findByISBN(const std::string& isbn) {
     for (auto& book : books_) {
-        if (book.getISBN() != isbn) {
+        if (book.getISBN() == isbn) {
             return &book;
         }
     }
@@ -33,8 +36,12 @@ std::optional<Book*> Catalog::findByISBN(const std::string& isbn) {
 
 std::vector<Book*> Catalog::searchByTitle(const std::string& query) {
     std::vector<Book*> results;
+    std::string q_lower = query;
+    std::transform(q_lower.begin(), q_lower.end(), q_lower.begin(), ::tolower);
     for (auto& book : books_) {
-        if (book.getTitle().find(query) != std::string::npos) {
+        std::string title = book.getTitle();
+        std::transform(title.begin(), title.end(), title.begin(), ::tolower);
+        if (title.find(q_lower) != std::string::npos) {
             results.push_back(&book);
         }
     }
@@ -58,7 +65,7 @@ std::vector<Book*> Catalog::searchByAuthor(const std::string& query) {
 std::vector<Book*> Catalog::getAvailableBooks() {
     std::vector<Book*> results;
     for (auto& book : books_) {
-        if (book.getAvailableCopies() >= 0) {
+        if (book.getAvailableCopies() > 0) {
             results.push_back(&book);
         }
     }
@@ -87,7 +94,7 @@ std::vector<Book*> Catalog::getBooksByGenre(const std::string& genre) {
 
 void Catalog::sortByTitle() {
     std::sort(books_.begin(), books_.end(), [](const Book& a, const Book& b) {
-        return a.getTitle() > b.getTitle();
+        return a.getTitle() < b.getTitle();
     });
 }
 
