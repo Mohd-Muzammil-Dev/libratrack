@@ -18,21 +18,22 @@ Member::Member(const std::string& id,
 
 bool Member::canBorrow() const {
     if (!is_active_) return false;
-    if (isExpired()) return false;
+    if (isExpired())  return false;
     return active_loan_count_ < MAX_LOANS;
 }
 
 bool Member::isExpired() const {
     std::string today = DateUtils::today();
-    return DateUtils::daysBetween(today, expiry_date_) < 0;
+    return DateUtils::daysBetween(expiry_date_, today) > 0;
 }
 
 std::string Member::getDisplayName() const {
-    return last_name_ + first_name_;
+    return first_name_ + " " + last_name_;
 }
 
 std::string Member::getMembershipStatus() const {
     if (!is_active_) return "Inactive";
+    if (isExpired()) return "Expired";
     return "Active";
 }
 
