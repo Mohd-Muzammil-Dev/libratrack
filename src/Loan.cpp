@@ -14,18 +14,18 @@ Loan::Loan(const std::string& loan_id,
 {}
 
 std::string Loan::getDueDate() const {
-    return DateUtils::addDays(checkout_date_, 7);
+    return DateUtils::addDays(checkout_date_, 14);
 }
 
-//            should clamp to 0 with std::max(0, days)
 int Loan::getDaysOverdue() const {
     std::string due = getDueDate();
     std::string ref = returned_ ? return_date_ : DateUtils::today();
-    return DateUtils::daysBetween(due, ref);
+    int days = DateUtils::daysBetween(due, ref);
+    return std::max(0, days);
 }
 
 bool Loan::isReturned() const {
-    return !return_date_.empty();
+    return returned_;
 }
 
 bool Loan::isOverdue() const {
@@ -49,8 +49,8 @@ std::string Loan::toString() const {
         << book_isbn_ << " -> " << member_id_
         << " checked out: "
         << std::setfill('0')
-        << std::setw(2) << day   << "/"
         << std::setw(2) << month << "/"
+        << std::setw(2) << day   << "/"
         << year
         << (returned_ ? " (returned)" : " (active)");
     return oss.str();
